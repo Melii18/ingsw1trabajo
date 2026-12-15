@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrar devolución · BiblioStock</title>
+<link rel="stylesheet" href="prototipo.css">
+</head>
+<body>
+
+<header class="barra">
+  <div class="barra-in">
+    <a class="marca" href="catalogo.html">
+      <svg viewBox="0 0 70 52" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M35 12 C26 6 14 5 4 7 V44 C14 42 26 43 35 49 Z"/><path d="M35 12 C44 6 56 5 66 7 V44 C56 42 44 43 35 49 Z"/></svg>
+      <span class="marca-texto"><strong>BiblioStock</strong><small>Biblioteca Municipal de Piribebuy</small></span>
+    </a>
+    <nav class="menu">
+      <a href="catalogo.html">Catálogo</a>
+      <a href="prestamo.html">Préstamos</a>
+      <a href="devolucion.html" class="activo">Devoluciones</a>
+      <a href="#" data-pendiente>Socios</a>
+      <a href="#" data-pendiente>Reportes</a>
+    </nav>
+    <div class="usuario">
+      <span class="avatar">MO</span>
+      <span class="usuario-datos"><strong>María Ortiz</strong><small>Bibliotecaria</small></span>
+      <a class="salir" href="index.html">Salir</a>
+    </div>
+  </div>
+</header>
+
+<main class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1>Registrar devolución</h1>
+      <p class="sub">Busque el ejemplar que trae el socio, revise su estado y confirme.</p>
+    </div>
+    <span class="fecha-hoy">Miércoles 14 de octubre de 2026</span>
+  </div>
+
+  <div class="aviso exito oculto" id="devolucion-ok" style="margin-bottom:18px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+    <div>
+      <strong>Devolución registrada</strong>
+      <span id="devolucion-ok-texto"></span> El atraso de 5 días quedó en el historial de Luis Ramírez.
+      <div class="acciones" style="margin-top:12px">
+        <a class="boton primario chico" href="devolucion.html">Registrar otra devolución</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="tarjeta">
+    <div class="campo">
+      <label for="codigo">Código del ejemplar (o CI del socio)</label>
+      <div class="fila-busqueda">
+        <input class="entrada" id="codigo" value="L-0045-01">
+        <button class="boton secundario" type="button">Buscar préstamo</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="devolucion-paso">
+    <div class="rejilla-prestamo" style="margin-top:18px">
+      <section class="tarjeta">
+        <div class="tarjeta-titulo">
+          <h2>Préstamo encontrado</h2>
+          <span class="estado prestado">Prestado</span>
+        </div>
+        <div class="resumen-prestamo">
+          <div class="resumen-linea"><span>Libro</span><strong>Yo el Supremo<br><small class="codigo">L-0045-01 · Estante A4</small></strong></div>
+          <div class="resumen-linea"><span>Socio</span><strong>Luis Ramírez<br><small class="codigo">CI 3.456.789</small></strong></div>
+          <div class="resumen-linea"><span>Prestado el</span><strong>02/10/2026</strong></div>
+          <div class="resumen-linea"><span>Fecha límite</span><strong>09/10/2026</strong></div>
+        </div>
+        <div class="aviso atencion" style="margin-top:16px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.5v.01"/></svg>
+          <div><strong>Devolución con 5 días de atraso</strong>Quedará registrado en el historial del socio. El sistema no cobra multas.</div>
+        </div>
+      </section>
+
+      <form class="tarjeta" id="form-devolucion">
+        <div class="tarjeta-titulo"><h2>¿Cómo vuelve el ejemplar?</h2></div>
+        <div class="opciones">
+          <label class="opcion">
+            <input type="radio" name="estado-final" value="DISPONIBLE" checked>
+            <span><strong>En buen estado</strong><small>Vuelve a estar disponible para prestar.</small></span>
+          </label>
+          <label class="opcion">
+            <input type="radio" name="estado-final" value="DANADO">
+            <span><strong>Dañado</strong><small>No vuelve al stock disponible.</small></span>
+          </label>
+        </div>
+        <div class="campo" style="margin-top:16px">
+          <label for="motivo">Motivo (obligatorio si está dañado)</label>
+          <textarea class="entrada" id="motivo" placeholder="Ej.: tapa despegada, páginas mojadas…" disabled></textarea>
+        </div>
+        <div class="pie-acciones">
+          <a class="boton secundario" href="catalogo.html">Cancelar</a>
+          <button class="boton primario" type="submit">Confirmar devolución</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<div class="distintivo">Prototipo navegable · datos de ejemplo</div>
+<script src="prototipo.js"></script>
+</body>
+</html>

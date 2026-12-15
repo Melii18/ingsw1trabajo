@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrar préstamo · BiblioStock</title>
+<link rel="stylesheet" href="prototipo.css">
+</head>
+<body>
+
+<header class="barra">
+  <div class="barra-in">
+    <a class="marca" href="catalogo.html">
+      <svg viewBox="0 0 70 52" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M35 12 C26 6 14 5 4 7 V44 C14 42 26 43 35 49 Z"/><path d="M35 12 C44 6 56 5 66 7 V44 C56 42 44 43 35 49 Z"/></svg>
+      <span class="marca-texto"><strong>BiblioStock</strong><small>Biblioteca Municipal de Piribebuy</small></span>
+    </a>
+    <nav class="menu">
+      <a href="catalogo.html">Catálogo</a>
+      <a href="prestamo.html" class="activo">Préstamos</a>
+      <a href="devolucion.html">Devoluciones</a>
+      <a href="#" data-pendiente>Socios</a>
+      <a href="#" data-pendiente>Reportes</a>
+    </nav>
+    <div class="usuario">
+      <span class="avatar">MO</span>
+      <span class="usuario-datos"><strong>María Ortiz</strong><small>Bibliotecaria</small></span>
+      <a class="salir" href="index.html">Salir</a>
+    </div>
+  </div>
+</header>
+
+<main class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1>Registrar préstamo</h1>
+      <p class="sub">Identifique al socio, elija el ejemplar y confirme.</p>
+    </div>
+    <span class="fecha-hoy">Miércoles 14 de octubre de 2026</span>
+  </div>
+
+  <div class="pasos">
+    <span class="item listo"><span class="paso hecho">✓</span>Socio</span>
+    <span class="sep"></span>
+    <span class="item listo"><span class="paso hecho">✓</span>Ejemplar</span>
+    <span class="sep"></span>
+    <span class="item actual"><span class="paso">3</span>Confirmar</span>
+  </div>
+
+  <div class="aviso exito oculto" id="prestamo-ok" style="margin-bottom:18px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+    <div>
+      <strong>Préstamo registrado</strong>
+      Ana Benítez retiró «Cien años de soledad» (L-0012-02). Debe devolverlo el miércoles 21/10/2026.
+      <div class="acciones" style="margin-top:12px">
+        <a class="boton secundario chico" href="#" data-pendiente>Imprimir comprobante</a>
+        <a class="boton primario chico" href="prestamo.html">Nuevo préstamo</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="rejilla-prestamo">
+    <div class="columna">
+      <section class="tarjeta">
+        <div class="tarjeta-titulo"><h2 class="titulo-paso"><span class="paso hecho">✓</span>Socio</h2></div>
+        <div class="campo">
+          <label for="ci">Cédula de identidad o nombre</label>
+          <div class="fila-busqueda">
+            <input class="entrada" id="ci" value="4.123.456">
+            <button class="boton secundario" type="button">Buscar socio</button>
+          </div>
+        </div>
+        <div class="encontrado">
+          <div>
+            <h3>Ana Benítez</h3>
+            <p>CI 4.123.456 · Tel. 0971 123 456 · Barrio San Blas</p>
+            <div class="cupo">
+              <span class="etiqueta">Préstamos activos: 1 de 3</span>
+              <div class="cupo-barra"><span style="width:33%"></span></div>
+              <ul class="lista-simple">
+                <li><span>Hijo de hombre (L-0046-02)</span><span>vence el 16/10/2026</span></li>
+              </ul>
+            </div>
+          </div>
+          <span class="estado disponible">Habilitado</span>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-titulo"><h2 class="titulo-paso"><span class="paso hecho">✓</span>Ejemplar</h2></div>
+        <div class="campo">
+          <label for="codigo">Código del ejemplar o título del libro</label>
+          <div class="fila-busqueda">
+            <input class="entrada" id="codigo" value="L-0012-02">
+            <button class="boton secundario" type="button">Buscar ejemplar</button>
+          </div>
+        </div>
+        <div class="encontrado">
+          <div>
+            <h3>Cien años de soledad</h3>
+            <p>Gabriel García Márquez · Ejemplar L-0012-02 · Estante A3</p>
+          </div>
+          <span class="estado disponible">Disponible</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="columna" id="paso-confirmar">
+      <form class="tarjeta" id="form-prestamo">
+        <div class="tarjeta-titulo"><h2 class="titulo-paso"><span class="paso">3</span>Confirmar préstamo</h2></div>
+        <div class="resumen-prestamo">
+          <div class="resumen-linea"><span>Socio</span><strong>Ana Benítez</strong></div>
+          <div class="resumen-linea"><span>Libro</span><strong>Cien años de soledad<br><small class="codigo">L-0012-02</small></strong></div>
+          <div class="resumen-linea"><span>Fecha de préstamo</span><strong>14/10/2026</strong></div>
+          <div class="campo">
+            <label for="limite">Fecha límite de devolución</label>
+            <div class="con-icono">
+              <input class="entrada" id="limite" value="21/10/2026" inputmode="numeric" pattern="\d{2}/\d{2}/\d{4}" title="Formato dd/mm/aaaa">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+            </div>
+            <span class="ayuda">Plazo por defecto: 7 días. Puede cambiarla si hace falta.</span>
+          </div>
+        </div>
+        <div class="pie-acciones">
+          <a class="boton secundario" href="catalogo.html">Cancelar</a>
+          <button class="boton primario" type="submit">Confirmar préstamo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<div class="distintivo">Prototipo navegable · datos de ejemplo</div>
+<script src="prototipo.js"></script>
+</body>
+</html>

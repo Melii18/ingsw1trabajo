@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iniciar sesión · BiblioStock</title>
+<link rel="stylesheet" href="prototipo.css">
+</head>
+<body>
+
+<main class="pantalla-login">
+  <div>
+    <div class="tarjeta caja-login">
+      <div class="logo">
+        <svg viewBox="0 0 70 52" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+          <path d="M35 12 C26 6 14 5 4 7 V44 C14 42 26 43 35 49 Z"/>
+          <path d="M35 12 C44 6 56 5 66 7 V44 C56 42 44 43 35 49 Z"/>
+          <path d="M10 15 C17 14 24 15 30 18 M10 22 C17 21 24 22 30 25 M10 29 C17 28 24 29 30 32" stroke-width="1"/>
+          <path d="M40 18 C46 15 53 14 60 15 M40 25 C46 22 53 21 60 22 M40 32 C46 29 53 28 60 29" stroke-width="1"/>
+        </svg>
+        <strong>BiblioStock</strong>
+        <small>Biblioteca Municipal de Piribebuy</small>
+      </div>
+
+      <form action="catalogo.html" method="get">
+        <div class="campo">
+          <label for="usuario">Usuario</label>
+          <input class="entrada" id="usuario" value="mortiz" autocomplete="username">
+        </div>
+        <div class="campo">
+          <label for="clave">Contraseña</label>
+          <input class="entrada" id="clave" type="password" value="biblioteca" autocomplete="current-password">
+        </div>
+        <button class="boton primario" type="submit">Ingresar</button>
+      </form>
+
+      <p class="nota">¿Olvidó su contraseña? Pida al administrador que la restablezca.</p>
+    </div>
+    <p class="pie-login">Acceso solo para personal autorizado de la biblioteca</p>
+  </div>
+</main>
+
+<div class="distintivo">Prototipo navegable · datos de ejemplo</div>
+<script src="prototipo.js"></script>
+</body>
+</html>

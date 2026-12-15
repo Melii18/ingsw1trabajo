@@ -33,4 +33,4 @@ Sistema web de control de stock para la Biblioteca Municipal de Piribebuy, que r
 
 ---
 
-<sub>Sitio generado y mantenido por el grupo como entrega oficial del Trabajo Práctico Integrador. Última actualización: 07/10/2026.</sub>
+<sub>Sitio generado y mantenido por el grupo como entrega oficial del Trabajo Práctico Integrador. Última actualización: 15/12/2026.</sub>
