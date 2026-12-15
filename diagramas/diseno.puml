@@ -1,0 +1,665 @@
+' Fuentes PlantUML de los diagramas de la Entrega 3 (Diseño).
+' Se pueden editar y ver en https://www.plantuml.com/plantuml/ o con la extensión PlantUML de VS Code.
+' Para regenerar las imágenes SVG de esta carpeta:
+'   java -jar plantuml.jar -tsvg diagramas/diseno.puml
+
+' ============================================================
+' 1. Arquitectura del sistema (capas + MVC)
+' ============================================================
+@startuml arquitectura
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #3B5BA9
+  FontColor #3B5BA9
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #3B5BA9
+}
+skinparam ArrowColor #3B5BA9
+
+actor "Bibliotecario /\nAdministrador" as U
+node "Navegador web\n(Chrome, Firefox o Edge)" as NAV
+
+package "Aplicación web BiblioStock (Apache Tomcat)" {
+  package "Capa de presentación (MVC)" {
+    rectangle "**Filtros**\nAutenticacionFilter\nAutorizacionFilter" as F
+    rectangle "**Controladores**\nServlets por módulo\n(Catálogo, Préstamos, Socios...)" as C
+    rectangle "**Vistas**\nJSP + JSTL + CSS" as V
+  }
+  package "Capa de negocio" {
+    rectangle "**Servicios**\nreglas de negocio RN-01 a RN-11\ny transacciones" as S
+    rectangle "**Modelo**\nLibro, Ejemplar, Socio,\nPréstamo, Usuario..." as M
+  }
+  package "Capa de acceso a datos" {
+    rectangle "**DAO**\ninterfaces + implementación JDBC" as DAO
+    rectangle "**Pool de conexiones**\nDataSource de Tomcat" as POOL
+  }
+}
+database "MySQL 8.4\nbase «bibliostock»" as DB
+
+U --> NAV
+NAV --> F : HTTP\n(red local)
+F --> C : petición\nautorizada
+C --> S : invoca
+C --> V : reenvía\n(forward)
+S --> DAO : usa
+S ..> M : crea / modifica
+V ..> M : muestra
+DAO --> POOL
+POOL --> DB : JDBC
+@enduml
+
+' ============================================================
+' 2a. Diagrama de clases de diseño — modelo
+' ============================================================
+@startuml clases-diseno-modelo
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+  ArrowColor #3B5BA9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #3B5BA9
+  FontColor #3B5BA9
+}
+hide empty members
+
+package "bibliostock.modelo" {
+  class Libro {
+    - id : int
+    - titulo : String
+    - isbn : String [0..1]
+    - anioPublicacion : Integer [0..1]
+    - descripcion : String
+    - datosPendientes : boolean
+    - activo : boolean
+    + getCodigo() : String
+    + getStockTotal() : int
+    + getStockDisponible() : int
+  }
+  class Autor {
+    - id : int
+    - nombre : String
+  }
+  class Editorial {
+    - id : int
+    - nombre : String
+  }
+  class Categoria {
+    - id : int
+    - nombre : String
+  }
+  class Ejemplar {
+    - id : int
+    - codigo : String
+    - ubicacion : String
+    - estado : EstadoEjemplar
+    - fechaAlta : LocalDate
+    + estaDisponible() : boolean
+    + puedeDarseDeBaja() : boolean
+  }
+  enum EstadoEjemplar {
+    DISPONIBLE
+    PRESTADO
+    DANADO
+    PERDIDO
+    BAJA
+  }
+  class Socio {
+    - id : int
+    - ci : String
+    - nombre : String
+    - apellido : String
+    - telefono : String
+    - direccion : String
+    - fechaAlta : LocalDate
+    - activo : boolean
+    + getNombreCompleto() : String
+  }
+  class Prestamo {
+    - id : int
+    - fechaPrestamo : LocalDate
+    - fechaLimite : LocalDate
+    - fechaDevolucion : LocalDate [0..1]
+    + estaActivo() : boolean
+    + estaVencido(hoy : LocalDate) : boolean
+    + getDiasDeAtraso() : int
+  }
+  class Usuario {
+    - id : int
+    - nombreUsuario : String
+    - nombre : String
+    - hashContrasena : String
+    - rol : Rol
+    - activo : boolean
+    + esAdministrador() : boolean
+  }
+  enum Rol {
+    ADMINISTRADOR
+    BIBLIOTECARIO
+  }
+  class Movimiento {
+    - id : long
+    - fecha : LocalDateTime
+    - tipo : TipoMovimiento
+    - estadoAnterior : EstadoEjemplar [0..1]
+    - estadoNuevo : EstadoEjemplar
+    - motivo : String [0..1]
+  }
+  enum TipoMovimiento {
+    ALTA
+    PRESTAMO
+    DEVOLUCION
+    CAMBIO_ESTADO
+    BAJA
+  }
+}
+
+Libro "*" --> "1..*" Autor : autores
+Libro "*" --> "0..1" Editorial : editorial
+Libro "*" --> "1" Categoria : categoria
+Libro "1" *-- "1..*" Ejemplar : ejemplares
+Prestamo "*" --> "1" Ejemplar : ejemplar
+Prestamo "*" --> "1" Socio : socio
+Prestamo "*" --> "1" Usuario : registradoPor
+Movimiento "*" --> "1" Ejemplar : ejemplar
+Movimiento "*" --> "1" Usuario : realizadoPor
+Ejemplar ..> EstadoEjemplar
+Usuario ..> Rol
+Movimiento ..> TipoMovimiento
+@enduml
+
+' ============================================================
+' 2b. Diagrama de clases de diseño — capas (préstamos y catálogo)
+' ============================================================
+@startuml clases-diseno-capas
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+  ArrowColor #3B5BA9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #3B5BA9
+  FontColor #3B5BA9
+}
+skinparam nodesep 35
+skinparam ranksep 50
+hide empty members
+
+package "bibliostock.controlador" {
+  abstract class HttpServlet <<Jakarta>>
+  class PrestamoServlet {
+    # doGet(req, resp)
+    # doPost(req, resp)
+  }
+  class DevolucionServlet {
+    # doGet(req, resp)
+    # doPost(req, resp)
+  }
+  class AutenticacionFilter {
+    + doFilter(req, resp, cadena)
+  }
+}
+
+package "bibliostock.servicio" {
+  class PrestamoService {
+    + verificarSocio(ci) : Socio
+    + fechaLimiteSugerida(desde) : LocalDate
+    + registrarPrestamo(socioId, codigo, fechaLimite, usuario) : Prestamo
+    + buscarPrestamoActivo(codigo) : Prestamo
+    + registrarDevolucion(codigo, estadoFinal, motivo, usuario) : Prestamo
+    + listarVencidos(hoy) : List<Prestamo>
+  }
+  class ReglaNegocioException {
+    - regla : String
+  }
+}
+
+package "bibliostock.dao" {
+  interface SocioDAO {
+    + buscarPorCi(ci) : Optional<Socio>
+  }
+  interface EjemplarDAO {
+    + buscarPorCodigo(codigo) : Optional<Ejemplar>
+    + actualizarEstado(con, id, estado)
+  }
+  interface ParametroDAO {
+    + obtenerEntero(clave) : int
+  }
+  interface PrestamoDAO {
+    + contarActivos(socioId) : int
+    + tieneVencidos(socioId, hoy) : boolean
+    + buscarActivoPorEjemplar(ejemplarId) : Optional<Prestamo>
+    + insertar(con, prestamo) : int
+    + registrarDevolucion(con, id, fecha)
+  }
+  interface MovimientoDAO {
+    + insertar(con, movimiento)
+  }
+  class PrestamoDAOJdbc
+  class ConexionBD {
+    - dataSource : DataSource
+    + obtenerConexion() : Connection
+  }
+  note as N1
+    Cada interfaz DAO tiene su implementación
+    JDBC (SocioDAOJdbc, EjemplarDAOJdbc, etc.).
+    Se muestra una sola como ejemplo.
+  end note
+}
+
+HttpServlet <|-- PrestamoServlet
+HttpServlet <|-- DevolucionServlet
+
+PrestamoServlet --> PrestamoService
+DevolucionServlet --> PrestamoService
+PrestamoService ..> ReglaNegocioException : lanza
+
+PrestamoService --> SocioDAO
+PrestamoService --> EjemplarDAO
+PrestamoService --> ParametroDAO
+PrestamoService --> PrestamoDAO
+PrestamoService --> MovimientoDAO
+PrestamoService --> ConexionBD : transacciones
+
+SocioDAO -[hidden]down- PrestamoDAO
+EjemplarDAO -[hidden]down- MovimientoDAO
+
+PrestamoDAO <|.. PrestamoDAOJdbc
+PrestamoDAOJdbc --> ConexionBD
+N1 .. PrestamoDAOJdbc
+@enduml
+
+' ============================================================
+' 3. Modelo entidad-relación (diagrama físico)
+' ============================================================
+@startuml modelo-er
+skinparam shadowing false
+skinparam linetype ortho
+skinparam class {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+  ArrowColor #3B5BA9
+}
+hide circle
+hide empty members
+
+entity "categoria" as categoria {
+  * id : INT <<PK>>
+  --
+  * nombre : VARCHAR(80) <<UQ>>
+}
+entity "editorial" as editorial {
+  * id : INT <<PK>>
+  --
+  * nombre : VARCHAR(120) <<UQ>>
+}
+entity "autor" as autor {
+  * id : INT <<PK>>
+  --
+  * nombre : VARCHAR(150)
+}
+entity "libro" as libro {
+  * id : INT <<PK>>
+  --
+  * titulo : VARCHAR(255)
+  isbn : VARCHAR(17) <<UQ>>
+  anio_publicacion : SMALLINT
+  descripcion : TEXT
+  editorial_id : INT <<FK>>
+  * categoria_id : INT <<FK>>
+  * datos_pendientes : BOOLEAN
+  * activo : BOOLEAN
+  * fecha_alta : DATETIME
+}
+entity "libro_autor" as libro_autor {
+  * libro_id : INT <<PK, FK>>
+  * autor_id : INT <<PK, FK>>
+  --
+  * orden : TINYINT
+}
+entity "ejemplar" as ejemplar {
+  * id : INT <<PK>>
+  --
+  * codigo : VARCHAR(20) <<UQ>>
+  * libro_id : INT <<FK>>
+  ubicacion : VARCHAR(50)
+  * estado : ENUM
+  * fecha_alta : DATE
+}
+entity "socio" as socio {
+  * id : INT <<PK>>
+  --
+  * ci : VARCHAR(15) <<UQ>>
+  * nombre : VARCHAR(80)
+  * apellido : VARCHAR(80)
+  telefono : VARCHAR(30)
+  direccion : VARCHAR(200)
+  * fecha_alta : DATE
+  * activo : BOOLEAN
+}
+entity "usuario" as usuario {
+  * id : INT <<PK>>
+  --
+  * nombre_usuario : VARCHAR(40) <<UQ>>
+  * nombre : VARCHAR(120)
+  * hash_contrasena : CHAR(60)
+  * rol : ENUM
+  * activo : BOOLEAN
+}
+entity "prestamo" as prestamo {
+  * id : INT <<PK>>
+  --
+  * ejemplar_id : INT <<FK>>
+  * socio_id : INT <<FK>>
+  * usuario_id : INT <<FK>>
+  * fecha_prestamo : DATE
+  * fecha_limite : DATE
+  fecha_devolucion : DATE
+}
+entity "movimiento" as movimiento {
+  * id : BIGINT <<PK>>
+  --
+  * ejemplar_id : INT <<FK>>
+  * usuario_id : INT <<FK>>
+  * fecha : DATETIME
+  * tipo : ENUM
+  estado_anterior : ENUM
+  * estado_nuevo : ENUM
+  motivo : VARCHAR(255)
+}
+entity "parametro" as parametro {
+  * clave : VARCHAR(50) <<PK>>
+  --
+  * valor : VARCHAR(100)
+  descripcion : VARCHAR(255)
+}
+
+categoria ||--o{ libro
+editorial |o--o{ libro
+libro ||--|{ libro_autor
+autor ||--o{ libro_autor
+libro ||--o{ ejemplar
+ejemplar ||--o{ prestamo
+socio ||--o{ prestamo
+usuario ||--o{ prestamo
+ejemplar ||--o{ movimiento
+usuario ||--o{ movimiento
+@enduml
+
+' ============================================================
+' 4a. Secuencia de diseño — Iniciar sesión (CU-01)
+' ============================================================
+@startuml secuencia-diseno-login
+skinparam shadowing false
+skinparam sequenceParticipant underline false
+skinparam participant {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam sequence {
+  ArrowColor #3B5BA9
+  LifeLineBorderColor #3B5BA9
+}
+autonumber
+
+actor Bibliotecario as B
+participant "Navegador" as N
+participant ":LoginServlet" as L
+participant ":AutenticacionService" as AS
+participant ":UsuarioDAO" as UD
+database "MySQL" as DB
+participant ":AutenticacionFilter" as F
+
+B -> N : ingresa usuario y contraseña
+N -> L : POST /login
+activate L
+L -> AS : iniciarSesion(nombreUsuario, contrasena)
+activate AS
+AS -> UD : buscarPorNombreUsuario(nombreUsuario)
+activate UD
+UD -> DB : SELECT ... FROM usuario\nWHERE nombre_usuario = ?
+UD --> AS : Optional<Usuario>
+deactivate UD
+alt no existe o la contraseña no coincide (BCrypt.checkpw)
+  AS --> L : CredencialesInvalidasException
+  L --> N : login.jsp «Usuario o contraseña incorrectos»
+else usuario desactivado
+  AS --> L : UsuarioInactivoException
+  L --> N : login.jsp «Comuníquese con el administrador»
+else datos correctos
+  AS --> L : usuario
+  deactivate AS
+  L -> L : changeSessionId()\nsesion.setAttribute("usuario", usuario)
+  note right of L : la sesión vence a los 30 minutos\nde inactividad (web.xml, RNF-02)
+  L --> N : redirige a /catalogo
+  deactivate L
+  N -> F : GET /catalogo
+  activate F
+  F -> F : ¿hay "usuario" en la sesión?\n¿su rol permite la ruta?
+  F --> N : pantalla del catálogo\n(cadena.doFilter → CatalogoServlet → catalogo.jsp)
+  deactivate F
+end
+@enduml
+
+' ============================================================
+' 4b. Secuencia de diseño — Registrar préstamo (CU-07)
+' ============================================================
+@startuml secuencia-diseno-prestamo
+skinparam shadowing false
+skinparam sequenceParticipant underline false
+skinparam participant {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam sequence {
+  ArrowColor #3B5BA9
+  LifeLineBorderColor #3B5BA9
+}
+autonumber
+
+actor Bibliotecario as B
+participant "Navegador" as N
+participant ":PrestamoServlet" as C
+participant ":PrestamoService" as S
+participant ":SocioDAO" as SD
+participant ":PrestamoDAO" as PD
+participant ":ParametroDAO" as PAR
+participant ":EjemplarDAO" as ED
+participant ":MovimientoDAO" as MD
+database "MySQL" as DB
+
+== Verificar al socio ==
+B -> N : ingresa la CI del socio
+N -> C : GET /prestamos/nuevo?ci=4123456
+activate C
+C -> S : verificarSocio("4123456")
+activate S
+S -> SD : buscarPorCi("4123456")
+SD -> DB : SELECT ... FROM socio WHERE ci = ?
+SD --> S : socio
+S -> PD : tieneVencidos(socio.id, hoy)
+S -> PD : contarActivos(socio.id)
+S -> PAR : obtenerEntero("max_prestamos_por_socio")
+alt tiene vencidos o llegó al máximo (RN-02, RN-04)
+  S --> C : ReglaNegocioException
+  C --> N : prestamo.jsp con el aviso
+else socio habilitado
+  S --> C : socio
+  C -> S : fechaLimiteSugerida(hoy)
+  S -> PAR : obtenerEntero("plazo_prestamo_dias")
+  S --> C : hoy + 7 días
+  deactivate S
+  C --> N : prestamo.jsp (socio, préstamos activos,\nfecha límite sugerida)
+  deactivate C
+end
+
+== Confirmar el préstamo ==
+B -> N : ingresa el código del ejemplar\ny confirma
+N -> C : POST /prestamos
+activate C
+C -> S : registrarPrestamo(socioId, "L-0012-02",\nfechaLimite, usuario)
+activate S
+S -> S : vuelve a verificar al socio\n(RN-02, RN-04)
+S -> ED : buscarPorCodigo("L-0012-02")
+ED --> S : ejemplar
+alt el ejemplar no está DISPONIBLE (RN-01)
+  S --> C : ReglaNegocioException
+  C --> N : prestamo.jsp con el error
+else ejemplar disponible
+  S -> S : abre transacción\n(ConexionBD, autoCommit = false)
+  S -> PD : insertar(con, prestamo)
+  PD -> DB : INSERT INTO prestamo ...
+  S -> ED : actualizarEstado(con, ejemplar.id, PRESTADO)
+  ED -> DB : UPDATE ejemplar SET estado = 'PRESTADO' ...
+  S -> MD : insertar(con, movimiento PRESTAMO)
+  MD -> DB : INSERT INTO movimiento ...
+  S -> S : commit (si algo falla: rollback)
+  S --> C : prestamo
+  deactivate S
+  C --> N : redirige al comprobante del préstamo
+  deactivate C
+end
+@enduml
+
+' ============================================================
+' 4c. Secuencia de diseño — Registrar devolución (CU-08)
+' ============================================================
+@startuml secuencia-diseno-devolucion
+skinparam shadowing false
+skinparam sequenceParticipant underline false
+skinparam participant {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam sequence {
+  ArrowColor #3B5BA9
+  LifeLineBorderColor #3B5BA9
+}
+autonumber
+
+actor Bibliotecario as B
+participant "Navegador" as N
+participant ":DevolucionServlet" as C
+participant ":PrestamoService" as S
+participant ":EjemplarDAO" as ED
+participant ":PrestamoDAO" as PD
+participant ":MovimientoDAO" as MD
+database "MySQL" as DB
+
+B -> N : ingresa el código del ejemplar
+N -> C : GET /devoluciones?codigo=L-0012-01
+activate C
+C -> S : buscarPrestamoActivo("L-0012-01")
+activate S
+S -> ED : buscarPorCodigo("L-0012-01")
+S -> PD : buscarActivoPorEjemplar(ejemplar.id)
+PD -> DB : SELECT ... FROM prestamo\nWHERE ejemplar_id = ? AND fecha_devolucion IS NULL
+alt no hay préstamo activo
+  S --> C : ReglaNegocioException
+  C --> N : devolucion.jsp «El ejemplar no figura como prestado»
+else préstamo encontrado
+  S --> C : prestamo (socio, libro, fecha límite)
+  deactivate S
+  C --> N : devolucion.jsp (datos del préstamo\ny días de atraso, si los hay)
+  deactivate C
+  B -> N : indica el estado del ejemplar\n(bueno o DAÑADO + motivo) y confirma
+  N -> C : POST /devoluciones
+  activate C
+  C -> S : registrarDevolucion("L-0012-01",\nestadoFinal, motivo, usuario)
+  activate S
+  S -> S : si es DAÑADO, el motivo es obligatorio (RN-08)
+  S -> S : abre transacción
+  S -> PD : registrarDevolucion(con, prestamo.id, hoy)
+  S -> ED : actualizarEstado(con, ejemplar.id,\nDISPONIBLE o DANADO)
+  S -> MD : insertar(con, movimiento DEVOLUCION)
+  opt el ejemplar volvió dañado
+    S -> MD : insertar(con, movimiento CAMBIO_ESTADO\ncon el motivo)
+  end
+  S -> S : commit (si algo falla: rollback)
+  S --> C : prestamo (con días de atraso)
+  deactivate S
+  C --> N : confirmación; si hubo atraso, lo informa\n(queda en el historial del socio, RN-11)
+  deactivate C
+end
+@enduml
+
+' ============================================================
+' 7. Diagrama de despliegue
+' ============================================================
+@startuml despliegue
+skinparam shadowing false
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #3B5BA9
+}
+skinparam artifact {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam folder {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam storage {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+}
+skinparam ArrowColor #3B5BA9
+
+node "PC de la biblioteca (servidor)\nWindows 10/11 o Linux · 8 GB RAM" as PC {
+  node "Java 21 (JRE)" as JRE {
+    node "Apache Tomcat 10.1\npuerto 8080" as TC {
+      artifact "bibliostock.war" as WAR
+    }
+  }
+  database "MySQL 8.4\nbase «bibliostock»\npuerto 3306 (solo local)" as DB
+  folder "Carpeta de respaldos\n(últimos 30 días)" as RES
+  node "Navegador web" as NAV1
+}
+
+node "Otra PC de la biblioteca\n(opcional)" as PC2 {
+  node "Navegador web" as NAV2
+}
+
+storage "Pendrive o disco externo" as USB
+
+NAV1 --> TC : HTTP\nlocalhost:8080
+NAV2 --> TC : HTTP por la red local\n(192.168.x.x:8080)
+WAR --> DB : JDBC
+WAR --> RES : respaldo diario\n(mysqldump)
+RES ..> USB : copia semanal\n(manual)
+@enduml

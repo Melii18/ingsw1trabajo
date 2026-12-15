@@ -42,7 +42,7 @@ Elegimos esta combinación porque el sistema tiene un alcance acotado, el equipo
 |---|---|---|
 | 1. Conceptualización | ✅ Entregado | [Ver documento](docs/conceptualizacion.md) |
 | 2. Análisis | 🔲 Pendiente | [Ver documento](docs/analisis.md) |
-| 3. Diseño | 🔲 Pendiente | [Ver documento](docs/diseno.md) |
+| 3. Diseño | 🟡 En elaboración | [Ver documento](docs/diseno.md) · [Prototipo navegable](https://melii18.github.io/ingsw1trabajo/prototipo/) |
 
 ## Estructura del repositorio
 
@@ -53,6 +53,7 @@ Elegimos esta combinación porque el sistema tiene un alcance acotado, el equipo
   ├─ analisis.md
   └─ diseno.md
 /diagramas      → imágenes o archivos fuente de los diagramas (UML, mockups, etc.)
+/prototipo      → prototipo navegable de alta fidelidad (HTML y CSS, datos de ejemplo)
 /src            → código fuente, si el grupo decide avanzar con una implementación
 /ejercitarios   → respuestas grupales a los ejercitarios de cada unidad
   ├─ README.md
