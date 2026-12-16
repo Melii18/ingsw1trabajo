@@ -212,13 +212,10 @@ main.portada section.destacada::before { display: none; }
 main.portada section.destacada { margin: 1.2rem 0 2.6rem; }
 
 /* Botón para cambiar entre modo claro y oscuro */
-.theme-toggle {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; padding: 0; cursor: pointer;
-  background: transparent; color: var(--muted);
-  border: 1px solid var(--rule); border-radius: 50%;
-  transition: color .15s, border-color .15s;
-}
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; 
+  cursor: pointer; background: transparent; color: var(--muted); border: 1px solid var(--rule); border-radius: 50%; 
+  transition: color .3s ease, border-color .3s ease, transform .25s ease; }
+.theme-toggle:active { transform: scale(.94); }
 .theme-toggle:hover { color: var(--accent); border-color: var(--accent); }
 .theme-toggle svg { width: 17px; height: 17px; }
 .theme-toggle .sun { display: none; }
