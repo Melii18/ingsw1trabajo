@@ -42,7 +42,7 @@ Cada capa solo usa a la que tiene debajo: un Servlet nunca escribe SQL y un DAO 
 
 ## 2. Diagrama de clases de diseño
 
-El diseño se presenta en dos vistas: las **clases del modelo** (los datos con los que trabaja el sistema) y las **clases por capa**, que muestran cómo viaja una operación desde la pantalla hasta la base de datos.
+El diseño se presenta en tres vistas: las **clases del modelo** (los datos con los que trabaja el sistema) y dos vistas de **clases por capa**, que muestran cómo viaja una operación desde la pantalla hasta la base de datos: el módulo de préstamos y el de inicio de sesión. Cada método lleva sus parámetros con tipo y su tipo de retorno, y cada asociación indica su multiplicidad.
 
 ### 2.1 Clases del modelo
 
@@ -79,6 +79,13 @@ Otras decisiones:
 - **Los servicios reciben sus DAO en el constructor.** En las pruebas se reemplazan por DAO simulados, sin necesidad de una base de datos.
 - **`ReglaNegocioException`** indica qué regla se incumplió (por ejemplo, `RN-04`) y lleva un mensaje en español para mostrar en pantalla (RNF-09).
 - **Transacciones.** Las operaciones que modifican más de una tabla (préstamo, devolución, cambio de estado de un ejemplar) se hacen en una sola transacción: se guarda todo o no se guarda nada.
+- **Dos préstamos del mismo ejemplar al mismo tiempo.** `EjemplarDAO.actualizarEstado()` cambia el estado solo si el ejemplar sigue en el estado esperado (`UPDATE ... WHERE id = ? AND estado = 'DISPONIBLE'`) y devuelve si lo logró. Si dos bibliotecarios confirman a la vez, solo uno lo consigue; el otro recibe un aviso y su transacción se deshace.
+
+### 2.3 Clases por capa (inicio de sesión y control de acceso)
+
+[![Diagrama de clases de diseño: inicio de sesión y control de acceso](../diagramas/clases-diseno-autenticacion.svg)](../diagramas/clases-diseno-autenticacion.svg)
+
+Son las clases que participan en la secuencia de inicio de sesión (sección 4). `AutenticacionFilter` y `AutorizacionFilter` implementan la interfaz `Filter` de Jakarta y se ejecutan antes de cualquier Servlet: el primero exige una sesión iniciada y el segundo revisa el rol del `Usuario` en las rutas `/admin/*`. `AutenticacionService` compara la contraseña con el hash guardado mediante `BCrypt.checkpw()` y, si algo falla, lanza `CredencialesInvalidasException` o `UsuarioInactivoException`.
 
 ---
 
@@ -204,11 +211,32 @@ Las tres tienen la misma forma: `id` (INT, PK, AUTO_INCREMENT) y `nombre` (VARCH
 - **3FN:** no hay dependencias transitivas. El nombre de la editorial o de la categoría está en su propia tabla y `libro` solo guarda su id.
 - **Decisión deliberada:** el stock no se guarda en `libro`, porque sería un dato derivado. Se calcula contando los ejemplares, así nunca puede contradecir a los ejemplares reales.
 
+**Terminología.** Las tablas y los campos usan los mismos nombres que el [glosario de la Conceptualización](conceptualizacion.md) y el [modelo de dominio del Análisis](analisis.md):
+
+| Término del glosario | Clase o atributo del diseño | Tabla o campo |
+|---|---|---|
+| Libro (título) | `Libro` | `libro` |
+| Ejemplar | `Ejemplar` | `ejemplar` |
+| Estado del ejemplar | `EstadoEjemplar` | `ejemplar.estado` |
+| Stock y stock disponible | `Libro.getStockTotal()` y `getStockDisponible()` | Se calculan contando las filas de `ejemplar` |
+| Categoría | `Categoria` | `categoria` |
+| Ubicación | `Ejemplar.ubicacion` | `ejemplar.ubicacion` |
+| ISBN | `Libro.isbn` | `libro.isbn` |
+| Socio / lector | `Socio` | `socio` |
+| Préstamo | `Prestamo` | `prestamo` |
+| Devolución | `Prestamo.fechaDevolucion` | `prestamo.fecha_devolucion` |
+| Préstamo vencido | `Prestamo.estaVencido(hoy)` | `fecha_limite` ya pasada y `fecha_devolucion` vacía |
+| Baja | Estado `BAJA` y atributo `activo` | `ejemplar.estado = 'BAJA'`, `libro.activo`, `socio.activo` |
+| Bibliotecario y Administrador | `Usuario` con su `Rol` | `usuario.rol` |
+| Tarjeta / ficha | `Libro.datosPendientes` | `libro.datos_pendientes` |
+
+`Autor`, `Editorial`, `Usuario` y `Movimiento` vienen del modelo de dominio del Análisis. La única tabla nueva es `parametro`: es técnica, guarda valores que se pueden configurar y no representa un concepto del negocio.
+
 ---
 
 ## 4. Diagramas de secuencia de diseño
 
-Son las versiones técnicas de los flujos del Análisis: muestran las clases de la sección 2 y las consultas a la base de datos. Todas las peticiones pasan primero por `AutenticacionFilter`; para no repetirlo, solo se dibuja en el inicio de sesión.
+Son las versiones técnicas de los flujos del Análisis: muestran las clases de la sección 2 y las consultas a la base de datos. Cada mensaje entre objetos es un método de los diagramas de clases (por ejemplo, `registrarPrestamo()` de `PrestamoService` o `buscarPorCodigo()` de `EjemplarDAO`). Cada diagrama recorre las capas en orden: navegador → Servlet (presentación) → servicio (negocio) → DAO (acceso a datos) → MySQL. Los bloques `alt` y `opt` muestran los flujos alternativos y de error. Todas las peticiones pasan primero por `AutenticacionFilter`; para no repetirlo, solo se dibuja en el inicio de sesión.
 
 **Iniciar sesión (CU-01) — versión técnica:**
 
@@ -220,7 +248,7 @@ Son las versiones técnicas de los flujos del Análisis: muestran las clases de 
 
 [![Secuencia de diseño: registrar préstamo](../diagramas/secuencia-diseno-prestamo.svg)](../diagramas/secuencia-diseno-prestamo.svg)
 
-El préstamo se hace en dos peticiones. La primera verifica al socio (préstamos vencidos y máximo permitido, RN-02 y RN-04) y sugiere la fecha límite según el parámetro de plazo (RN-03). La segunda vuelve a verificar al socio, porque la situación puede cambiar entre una pantalla y otra, y comprueba que el ejemplar esté disponible (RN-01). Las tres escrituras (préstamo, estado del ejemplar y movimiento) van en una sola transacción. Al terminar, el sistema redirige al comprobante, así actualizar la página no registra el préstamo dos veces.
+El préstamo se hace en dos peticiones. La primera verifica al socio (préstamos vencidos y máximo permitido, RN-02 y RN-04) y sugiere la fecha límite según el parámetro de plazo (RN-03). La segunda vuelve a verificar al socio, porque la situación puede cambiar entre una pantalla y otra, y comprueba que el ejemplar esté disponible (RN-01). Las tres escrituras (estado del ejemplar, préstamo y movimiento) van en una sola transacción. El cambio de estado se aplica solo si el ejemplar sigue DISPONIBLE: si otro bibliotecario lo prestó en ese mismo momento, se deshace todo y se muestra el aviso (segundo bloque `alt`). Al terminar, el sistema redirige al comprobante, así actualizar la página no registra el préstamo dos veces.
 
 **Registrar devolución (CU-08) — versión técnica:**
 
@@ -272,7 +300,17 @@ Al encontrar el préstamo, el sistema avisa si hay atraso y aclara que no se cob
 
 **Prototipo navegable:** [melii18.github.io/ingsw1trabajo/prototipo](https://melii18.github.io/ingsw1trabajo/prototipo/)
 
-Son las mismas pantallas, hechas en HTML y CSS con datos de ejemplo. Se puede recorrer el flujo completo: iniciar sesión, buscar, abrir la ficha, prestar y devolver. No guarda datos, y las secciones Socios y Reportes no forman parte del prototipo. El código está en la carpeta [`prototipo/`](https://github.com/Melii18/ingsw1trabajo/tree/main/prototipo).
+Son las mismas pantallas, hechas en HTML y CSS con datos de ejemplo. Se puede recorrer el flujo completo: iniciar sesión, buscar, abrir la ficha, prestar y devolver. No guarda datos, y las secciones Socios, Reportes y Administración no forman parte del prototipo. El código está en la carpeta [`prototipo/`](https://github.com/Melii18/ingsw1trabajo/tree/main/prototipo).
+
+**Cambios respecto de los bocetos del Análisis.** Las pantallas conservan los campos, las acciones y la navegación de los bocetos. Estos son los únicos cambios:
+
+| Boceto del Análisis | Prototipo de alta fidelidad | Motivo |
+|---|---|---|
+| Menú: Inicio, Catálogo, Préstamos, Socios, Reportes y Salir | Menú: Catálogo, Préstamos, Devoluciones, Socios, Reportes, Administración y Salir | El catálogo es la pantalla de inicio (muestra los números del día), así que «Inicio» y «Catálogo» se unieron. Devoluciones tiene su propia entrada porque es una de las tareas más frecuentes (RNF-04). Administración solo aparece para el administrador (RNF-03). |
+| Catálogo: botón «Registrar préstamo» debajo de la tabla | Botones «Ver ficha» y «Prestar» en cada fila | Se actúa directamente sobre el libro elegido, con un paso menos (RNF-04). |
+| Ficha del libro: formulario editable con «Guardar cambios» | Datos en modo lectura con el botón «Editar datos», más el historial de movimientos | Evita modificar un libro por error al consultarlo. El historial cumple RF-15. |
+| Préstamo: el socio se busca por CI | El socio se busca por CI o por nombre | Sirve cuando el socio no recuerda su número de cédula. |
+| Sin boceto | Pantallas nuevas: Iniciar sesión y Registrar devolución | Corresponden a CU-01 y CU-08. |
 
 ---
 
@@ -298,6 +336,7 @@ Son las mismas pantallas, hechas en HTML y CSS con datos de ejemplo. Se puede re
 - **Un solo servidor: una PC de la biblioteca.** Tiene instalados Java 21, Apache Tomcat 10.1 (que ejecuta `bibliostock.war`) y MySQL 8.4. Alcanza con una PC de escritorio común con Windows 10/11 o Linux; se recomiendan 8 GB de RAM.
 - **Clientes.** El personal usa el navegador de esa misma PC (`http://localhost:8080/bibliostock`). Si la biblioteca tiene otra computadora en la misma red, cableada o por Wi-Fi, entra con la dirección IP de la PC servidor. No hace falta internet (RNF-05).
 - **Base de datos protegida.** MySQL solo acepta conexiones desde la misma PC, así que nadie puede conectarse a ella por la red. Solo la aplicación la usa.
+- **Protocolos.** Navegador ↔ Tomcat: HTTP sobre TCP/IP, puerto 8080. Aplicación ↔ MySQL: JDBC (protocolo de MySQL) sobre TCP, puerto 3306, solo dentro de la misma PC. Se usa HTTP porque el tráfico no sale de la red local y no hace falta internet. Si la red Wi-Fi de la biblioteca la usa también el público, se activa HTTPS en Tomcat con un certificado propio; la aplicación no cambia.
 - **Respaldos (RNF-06, RF-16).** `RespaldoService` genera una copia diaria con `mysqldump` en la carpeta de respaldos y conserva los últimos 30 días. Si la PC estuvo apagada, el respaldo se hace al iniciar el sistema. El administrador además puede generar uno en cualquier momento. Una vez por semana se copia la carpeta a un pendrive o disco externo, para no perder los datos si falla la PC; el procedimiento va en el manual de uso.
 - **Instalación.** Una guía paso a paso explica cómo instalar Java, Tomcat y MySQL, crear la base con el script SQL y copiar el archivo `.war`.
 
@@ -305,29 +344,31 @@ Son las mismas pantallas, hechas en HTML y CSS con datos de ejemplo. Se puede re
 
 ## 8. Plan de pruebas
 
-| Tipo de prueba | Alcance | Criterio de éxito |
-|---|---|---|
-| Pruebas unitarias | Servicios y clases del modelo: reglas RN-01 a RN-11, cálculo de stock, vencimientos y atrasos. Con JUnit 5 y Mockito (DAO simulados). | Cada regla tiene al menos un caso que la cumple y otro que la incumple, y todos pasan. Cobertura mínima del 70 % en el paquete `servicio` (medida con JaCoCo). |
-| Pruebas de integración | DAO ↔ MySQL en una base de prueba, incluidas las transacciones de préstamo y devolución. | Todas las altas, consultas y modificaciones funcionan. Si falla un paso de una transacción, no queda nada guardado (rollback). |
-| Pruebas de sistema | Casos de uso CU-01 a CU-12 en el navegador, con sus flujos principales y alternativos. | Cada flujo da el resultado descrito en su especificación del Análisis. |
-| Pruebas de rendimiento | Búsqueda del catálogo con 20.000 libros de prueba cargados (RNF-01). | Resultados en menos de 2 segundos en la PC de la biblioteca. |
-| Pruebas de seguridad | Acceso por rol, contraseñas y sesión (RNF-02, RNF-03). | Un bibliotecario no puede entrar a `/admin`, las contraseñas están guardadas como hash y la sesión vence a los 30 minutos sin uso. |
-| Pruebas de aceptación | Buscar, prestar y devolver con el personal de la biblioteca, después de 1 hora de capacitación (RNF-04). | El personal completa cada tarea sin ayuda, en 3 pasos o menos, y el responsable de la biblioteca da su conformidad por escrito. |
+| Tipo de prueba | Alcance | Herramientas | Criterio de éxito |
+|---|---|---|---|
+| Pruebas unitarias | Servicios y clases del modelo: reglas RN-01 a RN-11, cálculo de stock, vencimientos y atrasos. | JUnit 5 y Mockito (DAO simulados); JaCoCo para la cobertura. | Cada regla tiene al menos un caso que la cumple y otro que la incumple, y todos pasan. Cobertura mínima del 70 % en el paquete `servicio`. |
+| Pruebas de integración | DAO ↔ MySQL en una base de prueba (`bibliostock_test`), incluidas las transacciones de préstamo y devolución. | JUnit 5 y MySQL 8.4. | Todas las altas, consultas y modificaciones funcionan. Si falla un paso de una transacción, no queda nada guardado (rollback). |
+| Pruebas de sistema | Casos de uso del Análisis (CU-01 a CU-12), empezando por los especificados: CU-01, CU-03, CU-06, CU-07 y CU-08. Flujos principales y alternativos. | Chrome, Firefox y Edge (RNF-07), siguiendo la tabla de casos de prueba. | Cada flujo da el resultado descrito en el Análisis (especificación del caso de uso o requisito relacionado). |
+| Pruebas de rendimiento | Búsqueda del catálogo con 20.000 libros de prueba cargados (RNF-01). | Apache JMeter y un script SQL que carga los datos de prueba. | Resultados en menos de 2 segundos en la PC de la biblioteca. |
+| Pruebas de seguridad | Acceso por rol, contraseñas y sesión (RNF-02, RNF-03). | JUnit 5 (filtros y servicio de autenticación) y pruebas manuales en el navegador. | Un bibliotecario no puede entrar a `/admin`, las contraseñas están guardadas como hash y la sesión vence a los 30 minutos sin uso. |
+| Pruebas de aceptación | Buscar, prestar y devolver con el personal de la biblioteca, después de 1 hora de capacitación (RNF-04). | Lista de tareas y acta de conformidad. | El personal completa cada tarea sin ayuda, en 3 pasos o menos, y el responsable de la biblioteca da su conformidad por escrito. |
 
 **Casos de prueba principales:**
 
-| ID | Caso | Datos de entrada | Resultado esperado |
-|---|---|---|---|
-| CP-01 | Iniciar sesión con datos correctos | Usuario activo y contraseña correcta | Entra al catálogo con el menú de su rol. |
-| CP-02 | Iniciar sesión con contraseña incorrecta | Contraseña errónea | Mensaje «Usuario o contraseña incorrectos»; no se crea la sesión. |
-| CP-03 | Prestar un ejemplar disponible | Socio habilitado y ejemplar `L-0012-02` DISPONIBLE | Préstamo creado, ejemplar en PRESTADO, stock disponible del libro con uno menos y movimiento registrado. |
-| CP-04 | Prestar un ejemplar no disponible (RN-01) | Ejemplar en estado PRESTADO | El sistema rechaza el préstamo y lo explica. |
-| CP-05 | Socio en el máximo de préstamos (RN-02) | Socio con 3 préstamos activos | Aviso; no permite continuar. |
-| CP-06 | Socio con préstamos vencidos (RN-04) | Socio con un préstamo vencido | Aviso; no permite continuar. |
-| CP-07 | Devolución fuera de plazo (RN-11) | Devolución 5 días después de la fecha límite | Préstamo cerrado y atraso de 5 días visible en el historial del socio, sin multa. |
-| CP-08 | Devolución de un ejemplar dañado sin motivo (RN-08) | Estado DAÑADO y motivo vacío | El sistema pide el motivo y no registra la devolución. |
-| CP-09 | Dar de baja un ejemplar prestado (RN-09) | Ejemplar PRESTADO y nuevo estado BAJA | Rechazado; solo permite declararlo PERDIDO. |
-| CP-10 | Bibliotecario entra a la gestión de usuarios (RN-10) | Sesión de bibliotecario y dirección `/admin/usuarios` | Acceso denegado. |
+| ID | Caso | Requisito / CU | Datos de entrada | Resultado esperado |
+|---|---|---|---|---|
+| CP-01 | Iniciar sesión con datos correctos | RF-01, CU-01 | Usuario activo y contraseña correcta | Entra al catálogo con el menú de su rol. |
+| CP-02 | Iniciar sesión con contraseña incorrecta | RF-01, RNF-02, CU-01 | Contraseña errónea | Mensaje «Usuario o contraseña incorrectos»; no se crea la sesión. |
+| CP-03 | Prestar un ejemplar disponible | RF-08, RF-05, RF-15, CU-07 | Socio habilitado y ejemplar `L-0012-02` DISPONIBLE | Préstamo creado, ejemplar en PRESTADO, stock disponible del libro con uno menos y movimiento registrado. |
+| CP-04 | Prestar un ejemplar no disponible | RN-01, CU-07 | Ejemplar en estado PRESTADO | El sistema rechaza el préstamo y lo explica. |
+| CP-05 | Socio en el máximo de préstamos | RN-02, CU-07 | Socio con 3 préstamos activos | Aviso; no permite continuar. |
+| CP-06 | Socio con préstamos vencidos | RN-04, CU-07 | Socio con un préstamo vencido | Aviso; no permite continuar. |
+| CP-07 | Devolución fuera de plazo | RF-09, RN-11, CU-08 | Devolución 5 días después de la fecha límite | Préstamo cerrado y atraso de 5 días visible en el historial del socio, sin multa. |
+| CP-08 | Devolución de un ejemplar dañado sin motivo | RN-08, CU-08 | Estado DAÑADO y motivo vacío | El sistema pide el motivo y no registra la devolución. |
+| CP-09 | Dar de baja un ejemplar prestado | RF-04, RN-09, CU-03 | Ejemplar PRESTADO y nuevo estado BAJA | Rechazado; solo permite declararlo PERDIDO. |
+| CP-10 | Bibliotecario entra a la gestión de usuarios | RNF-03, RN-10, CU-10 | Sesión de bibliotecario y dirección `/admin/usuarios` | Acceso denegado. |
+| CP-11 | Dos préstamos del mismo ejemplar al mismo tiempo | RN-01, CU-07 | Dos sesiones confirman el préstamo de `L-0012-02` a la vez | Solo se registra uno; la otra sesión recibe «El ejemplar ya no está disponible». |
+| CP-12 | Buscar con el catálogo completo | RF-06, RNF-01, CU-06 | 20.000 libros cargados; búsqueda por autor «García» | Resultados en menos de 2 segundos. |
 
 Las pruebas unitarias y de integración se ejecutan durante el desarrollo; las de sistema, rendimiento y seguridad, antes de la entrega; y las de aceptación, en la biblioteca con su personal.
 
@@ -338,16 +379,25 @@ Las pruebas unitarias y de integración se ejecutan durante el desarrollo; las d
 | Componente | Tecnología confirmada | Justificación final |
 |---|---|---|
 | Lenguaje de programación | Java 21 (versión LTS) | Se confirma la elección de la Entrega 1. Es una versión con soporte a largo plazo e incluye `java.time` para manejar fechas de préstamo y vencimiento. |
-| Framework | Jakarta Servlet 6.0 y JSP 3.1 con JSTL, sobre Apache Tomcat 10.1, con patrón MVC | Se confirma. No se agrega un framework más grande (como Spring) porque el alcance no lo necesita y el grupo ya conoce Servlets y JSP. |
+| Framework | Jakarta Servlet 6.0, JSP 3.1 y JSTL 3.0, sobre Apache Tomcat 10.1, con patrón MVC | Se confirma. No se agrega un framework más grande (como Spring) porque el alcance no lo necesita y el grupo ya conoce Servlets y JSP. |
 | Base de datos | MySQL 8.4 LTS (compatible con MariaDB), motor InnoDB, utf8mb4 | Se confirma. Es relacional, gratuita y soporta transacciones y claves foráneas, que el diseño necesita. |
-| Acceso a datos | JDBC con MySQL Connector/J y el pool de conexiones de Tomcat | Las consultas son simples: no hace falta una herramienta de mapeo (ORM) y el SQL queda a la vista. |
-| Seguridad | jBCrypt | Guarda las contraseñas como hash (RNF-02). |
-| Importación del catálogo | Apache Commons CSV | Lee la planilla de carga inicial guardada como CSV desde Excel o LibreOffice (RF-14). |
-| Construcción | Apache Maven | Maneja las librerías y genera el archivo `.war` para instalar. |
-| Pruebas | JUnit 5, Mockito y JaCoCo | Herramientas del plan de pruebas (sección 8). |
+| Acceso a datos | JDBC con MySQL Connector/J 9.7 y el pool de conexiones de Tomcat | Las consultas son simples: no hace falta una herramienta de mapeo (ORM) y el SQL queda a la vista. |
+| Seguridad | jBCrypt 0.4 | Guarda las contraseñas como hash (RNF-02). |
+| Importación del catálogo | Apache Commons CSV 1.14 | Lee la planilla de carga inicial guardada como CSV desde Excel o LibreOffice (RF-14). |
+| Construcción | Apache Maven 3.9 | Maneja las librerías y genera el archivo `.war` para instalar. |
+| Pruebas | JUnit 5.14, Mockito 5.25, JaCoCo 0.8 y Apache JMeter 5.6 | Herramientas del plan de pruebas (sección 8). Son gratuitas y se integran con Maven. |
 | Control de versiones | Git y GitHub (este repositorio) | Ya está en uso; permite el seguimiento del trabajo por commits. |
-| Diagramas | PlantUML | Los diagramas se guardan como texto y se pueden editar. Fuentes en [`diagramas/diseno.puml`](https://github.com/Melii18/ingsw1trabajo/blob/main/diagramas/diseno.puml). |
+| Diagramas | PlantUML 1.2026 | Los diagramas se guardan como texto y se pueden editar. Fuentes en [`diagramas/diseno.puml`](https://github.com/Melii18/ingsw1trabajo/blob/main/diagramas/diseno.puml). |
 | Hosting | PC de la biblioteca, sin hosting externo | Funciona sin internet (RNF-05) y sin costo para el cliente. |
+| Sistema operativo del servidor | Windows 10/11 o Linux | Java, Tomcat y MySQL funcionan en ambos; se usa la PC que ya tiene la biblioteca. |
+| Navegadores | Versiones actuales de Chrome, Firefox y Edge | Exigido por RNF-07; la interfaz usa solo HTML, CSS y JavaScript estándar. |
+
+**Cambios respecto de la Conceptualización (Entrega 1).** No hay cambios de fondo: se mantienen Java, JSP y Servlets con MVC sobre Tomcat, y MySQL. Lo que cambia es el nivel de detalle:
+
+- **Versiones fijadas.** La Entrega 1 nombraba las tecnologías sin versión. Ahora se eligen versiones con soporte vigente: Java 21 LTS, Tomcat 10.1 y MySQL 8.4 LTS.
+- **MySQL en lugar de «MySQL o MariaDB».** Se elige MySQL 8.4 para instalar y probar una sola base. El diseño sigue siendo compatible con MariaDB porque usa SQL estándar y JDBC.
+- **Herramientas nuevas.** Se agregan librerías y herramientas que la Entrega 1 no detallaba: jBCrypt (contraseñas, RNF-02), Commons CSV (carga inicial, RF-14), Maven (construcción) y JUnit, Mockito, JaCoCo y JMeter (pruebas).
+- **Sin un framework más grande.** Se evaluó Spring y se descartó (ver la fila Framework).
 
 ---
 

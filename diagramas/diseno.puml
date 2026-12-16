@@ -199,6 +199,7 @@ skinparam package {
   BorderColor #3B5BA9
   FontColor #3B5BA9
 }
+skinparam linetype ortho
 skinparam nodesep 35
 skinparam ranksep 50
 hide empty members
@@ -206,54 +207,62 @@ hide empty members
 package "bibliostock.controlador" {
   abstract class HttpServlet <<Jakarta>>
   class PrestamoServlet {
-    # doGet(req, resp)
-    # doPost(req, resp)
+    - prestamoService : PrestamoService
+    # doGet(req : HttpServletRequest, resp : HttpServletResponse) : void
+    # doPost(req : HttpServletRequest, resp : HttpServletResponse) : void
   }
   class DevolucionServlet {
-    # doGet(req, resp)
-    # doPost(req, resp)
-  }
-  class AutenticacionFilter {
-    + doFilter(req, resp, cadena)
+    - prestamoService : PrestamoService
+    # doGet(req : HttpServletRequest, resp : HttpServletResponse) : void
+    # doPost(req : HttpServletRequest, resp : HttpServletResponse) : void
   }
 }
 
 package "bibliostock.servicio" {
   class PrestamoService {
-    + verificarSocio(ci) : Socio
-    + fechaLimiteSugerida(desde) : LocalDate
-    + registrarPrestamo(socioId, codigo, fechaLimite, usuario) : Prestamo
-    + buscarPrestamoActivo(codigo) : Prestamo
-    + registrarDevolucion(codigo, estadoFinal, motivo, usuario) : Prestamo
-    + listarVencidos(hoy) : List<Prestamo>
+    - socioDAO : SocioDAO
+    - ejemplarDAO : EjemplarDAO
+    - prestamoDAO : PrestamoDAO
+    - movimientoDAO : MovimientoDAO
+    - parametroDAO : ParametroDAO
+    - conexionBD : ConexionBD
+    + verificarSocio(ci : String) : Socio
+    + fechaLimiteSugerida(desde : LocalDate) : LocalDate
+    + registrarPrestamo(socioId : int, codigoEjemplar : String,\n      fechaLimite : LocalDate, usuario : Usuario) : Prestamo
+    + buscarPrestamoActivo(codigoEjemplar : String) : Prestamo
+    + registrarDevolucion(codigoEjemplar : String, estadoFinal : EstadoEjemplar,\n      motivo : String, usuario : Usuario) : Prestamo
+    + listarVencidos(hoy : LocalDate) : List<Prestamo>
   }
-  class ReglaNegocioException {
+  class ReglaNegocioException <<RuntimeException>> {
     - regla : String
+    + getRegla() : String
   }
 }
 
 package "bibliostock.dao" {
   interface SocioDAO {
-    + buscarPorCi(ci) : Optional<Socio>
+    + buscarPorCi(ci : String) : Optional<Socio>
   }
   interface EjemplarDAO {
-    + buscarPorCodigo(codigo) : Optional<Ejemplar>
-    + actualizarEstado(con, id, estado)
+    + buscarPorCodigo(codigo : String) : Optional<Ejemplar>
+    + actualizarEstado(con : Connection, id : int,\n      estadoEsperado : EstadoEjemplar, estadoNuevo : EstadoEjemplar) : boolean
   }
   interface ParametroDAO {
-    + obtenerEntero(clave) : int
+    + obtenerEntero(clave : String) : int
   }
   interface PrestamoDAO {
-    + contarActivos(socioId) : int
-    + tieneVencidos(socioId, hoy) : boolean
-    + buscarActivoPorEjemplar(ejemplarId) : Optional<Prestamo>
-    + insertar(con, prestamo) : int
-    + registrarDevolucion(con, id, fecha)
+    + contarActivos(socioId : int) : int
+    + tieneVencidos(socioId : int, hoy : LocalDate) : boolean
+    + buscarActivoPorEjemplar(ejemplarId : int) : Optional<Prestamo>
+    + insertar(con : Connection, prestamo : Prestamo) : int
+    + registrarDevolucion(con : Connection, id : int, fecha : LocalDate) : void
   }
   interface MovimientoDAO {
-    + insertar(con, movimiento)
+    + insertar(con : Connection, movimiento : Movimiento) : void
   }
-  class PrestamoDAOJdbc
+  class PrestamoDAOJdbc {
+    - conexionBD : ConexionBD
+  }
   class ConexionBD {
     - dataSource : DataSource
     + obtenerConexion() : Connection
@@ -268,23 +277,119 @@ package "bibliostock.dao" {
 HttpServlet <|-- PrestamoServlet
 HttpServlet <|-- DevolucionServlet
 
-PrestamoServlet --> PrestamoService
-DevolucionServlet --> PrestamoService
-PrestamoService ..> ReglaNegocioException : lanza
+PrestamoServlet "1" --> "1" PrestamoService
+DevolucionServlet "1" --> "1" PrestamoService
+PrestamoService ..> ReglaNegocioException : <<lanza>>
 
-PrestamoService --> SocioDAO
-PrestamoService --> EjemplarDAO
-PrestamoService --> ParametroDAO
-PrestamoService --> PrestamoDAO
-PrestamoService --> MovimientoDAO
-PrestamoService --> ConexionBD : transacciones
+PrestamoService "1" --> "1" SocioDAO
+PrestamoService "1" --> "1" EjemplarDAO
+PrestamoService "1" --> "1" ParametroDAO
+PrestamoService "1" --> "1" PrestamoDAO
+PrestamoService "1" --> "1" MovimientoDAO
+PrestamoService "*" --> "1" ConexionBD : transacciones
 
 SocioDAO -[hidden]down- PrestamoDAO
 EjemplarDAO -[hidden]down- MovimientoDAO
 
 PrestamoDAO <|.. PrestamoDAOJdbc
-PrestamoDAOJdbc --> ConexionBD
+PrestamoDAOJdbc "*" --> "1" ConexionBD
 N1 .. PrestamoDAOJdbc
+@enduml
+
+' ============================================================
+' 2c. Diagrama de clases de diseño — inicio de sesión y control de acceso
+' ============================================================
+@startuml clases-diseno-autenticacion
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #EEF4FF
+  BorderColor #3B5BA9
+  ArrowColor #3B5BA9
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #3B5BA9
+  FontColor #3B5BA9
+}
+skinparam linetype ortho
+skinparam nodesep 35
+skinparam ranksep 50
+hide empty members
+
+class RuntimeException <<Java>>
+hide RuntimeException members
+
+package "bibliostock.controlador" {
+  interface Filter <<Jakarta>>
+  abstract class HttpServlet <<Jakarta>>
+  class AutenticacionFilter {
+    + doFilter(req : ServletRequest, resp : ServletResponse,\n      cadena : FilterChain) : void
+  }
+  class AutorizacionFilter {
+    + doFilter(req : ServletRequest, resp : ServletResponse,\n      cadena : FilterChain) : void
+  }
+  class LoginServlet {
+    - autenticacionService : AutenticacionService
+    # doGet(req : HttpServletRequest, resp : HttpServletResponse) : void
+    # doPost(req : HttpServletRequest, resp : HttpServletResponse) : void
+  }
+  class CatalogoServlet {
+    # doGet(req : HttpServletRequest, resp : HttpServletResponse) : void
+  }
+}
+
+package "bibliostock.servicio" {
+  class AutenticacionService {
+    - usuarioDAO : UsuarioDAO
+    + iniciarSesion(nombreUsuario : String, contrasena : String) : Usuario
+  }
+  class CredencialesInvalidasException
+  class UsuarioInactivoException
+}
+
+package "bibliostock.dao" {
+  interface UsuarioDAO {
+    + buscarPorNombreUsuario(nombreUsuario : String) : Optional<Usuario>
+  }
+  class UsuarioDAOJdbc {
+    - conexionBD : ConexionBD
+  }
+  class ConexionBD {
+    + obtenerConexion() : Connection
+  }
+}
+
+package "bibliostock.modelo" {
+  class Usuario {
+    - nombreUsuario : String
+    - hashContrasena : String
+    - rol : Rol
+    - activo : boolean
+    + esAdministrador() : boolean
+  }
+}
+
+class BCrypt <<jBCrypt>> {
+  + {static} checkpw(contrasena : String, hash : String) : boolean
+}
+
+Filter <|.. AutenticacionFilter
+Filter <|.. AutorizacionFilter
+HttpServlet <|-- LoginServlet
+HttpServlet <|-- CatalogoServlet
+
+LoginServlet "1" --> "1" AutenticacionService
+AutorizacionFilter ..> Usuario : consulta el rol
+AutenticacionService "1" --> "1" UsuarioDAO
+AutenticacionService ..> BCrypt : <<usa>>
+AutenticacionService ..> CredencialesInvalidasException : <<lanza>>
+AutenticacionService ..> UsuarioInactivoException : <<lanza>>
+RuntimeException <|-- CredencialesInvalidasException
+RuntimeException <|-- UsuarioInactivoException
+UsuarioDAO <|.. UsuarioDAOJdbc
+UsuarioDAOJdbc "*" --> "1" ConexionBD
+UsuarioDAO ..> Usuario : devuelve
 @enduml
 
 ' ============================================================
@@ -433,7 +538,7 @@ database "MySQL" as DB
 participant ":AutenticacionFilter" as F
 
 B -> N : ingresa usuario y contraseña
-N -> L : POST /login
+N -> L : POST /login\n(doPost)
 activate L
 L -> AS : iniciarSesion(nombreUsuario, contrasena)
 activate AS
@@ -455,7 +560,7 @@ else datos correctos
   note right of L : la sesión vence a los 30 minutos\nde inactividad (web.xml, RNF-02)
   L --> N : redirige a /catalogo
   deactivate L
-  N -> F : GET /catalogo
+  N -> F : GET /catalogo\n(doFilter)
   activate F
   F -> F : ¿hay "usuario" en la sesión?\n¿su rol permite la ruta?
   F --> N : pantalla del catálogo\n(cadena.doFilter → CatalogoServlet → catalogo.jsp)
@@ -492,11 +597,12 @@ participant ":PrestamoDAO" as PD
 participant ":ParametroDAO" as PAR
 participant ":EjemplarDAO" as ED
 participant ":MovimientoDAO" as MD
+participant ":ConexionBD" as CX
 database "MySQL" as DB
 
 == Verificar al socio ==
 B -> N : ingresa la CI del socio
-N -> C : GET /prestamos/nuevo?ci=4123456
+N -> C : GET /prestamos/nuevo?ci=4123456\n(doGet)
 activate C
 C -> S : verificarSocio("4123456")
 activate S
@@ -521,7 +627,7 @@ end
 
 == Confirmar el préstamo ==
 B -> N : ingresa el código del ejemplar\ny confirma
-N -> C : POST /prestamos
+N -> C : POST /prestamos\n(doPost)
 activate C
 C -> S : registrarPrestamo(socioId, "L-0012-02",\nfechaLimite, usuario)
 activate S
@@ -532,18 +638,26 @@ alt el ejemplar no está DISPONIBLE (RN-01)
   S --> C : ReglaNegocioException
   C --> N : prestamo.jsp con el error
 else ejemplar disponible
-  S -> S : abre transacción\n(ConexionBD, autoCommit = false)
-  S -> PD : insertar(con, prestamo)
-  PD -> DB : INSERT INTO prestamo ...
-  S -> ED : actualizarEstado(con, ejemplar.id, PRESTADO)
-  ED -> DB : UPDATE ejemplar SET estado = 'PRESTADO' ...
-  S -> MD : insertar(con, movimiento PRESTAMO)
-  MD -> DB : INSERT INTO movimiento ...
-  S -> S : commit (si algo falla: rollback)
-  S --> C : prestamo
-  deactivate S
-  C --> N : redirige al comprobante del préstamo
-  deactivate C
+  S -> CX : obtenerConexion()
+  CX --> S : con
+  S -> S : con.setAutoCommit(false)
+  S -> ED : actualizarEstado(con, ejemplar.id,\nDISPONIBLE, PRESTADO)
+  ED -> DB : UPDATE ejemplar SET estado = 'PRESTADO'\nWHERE id = ? AND estado = 'DISPONIBLE'
+  alt 0 filas modificadas: otro préstamo lo tomó al mismo tiempo
+    S -> S : con.rollback()
+    S --> C : ReglaNegocioException (RN-01)
+    C --> N : prestamo.jsp «El ejemplar ya no está disponible»
+  else 1 fila modificada
+    S -> PD : insertar(con, prestamo)
+    PD -> DB : INSERT INTO prestamo ...
+    S -> MD : insertar(con, movimiento PRESTAMO)
+    MD -> DB : INSERT INTO movimiento ...
+    S -> S : con.commit()\n(si algo falla: con.rollback())
+    S --> C : prestamo
+    deactivate S
+    C --> N : redirige al comprobante del préstamo
+    deactivate C
+  end
 end
 @enduml
 
@@ -574,10 +688,11 @@ participant ":PrestamoService" as S
 participant ":EjemplarDAO" as ED
 participant ":PrestamoDAO" as PD
 participant ":MovimientoDAO" as MD
+participant ":ConexionBD" as CX
 database "MySQL" as DB
 
 B -> N : ingresa el código del ejemplar
-N -> C : GET /devoluciones?codigo=L-0012-01
+N -> C : GET /devoluciones?codigo=L-0012-01\n(doGet)
 activate C
 C -> S : buscarPrestamoActivo("L-0012-01")
 activate S
@@ -593,19 +708,22 @@ else préstamo encontrado
   C --> N : devolucion.jsp (datos del préstamo\ny días de atraso, si los hay)
   deactivate C
   B -> N : indica el estado del ejemplar\n(bueno o DAÑADO + motivo) y confirma
-  N -> C : POST /devoluciones
+  N -> C : POST /devoluciones\n(doPost)
   activate C
   C -> S : registrarDevolucion("L-0012-01",\nestadoFinal, motivo, usuario)
   activate S
   S -> S : si es DAÑADO, el motivo es obligatorio (RN-08)
-  S -> S : abre transacción
+  S -> CX : obtenerConexion()
+  CX --> S : con
+  S -> S : con.setAutoCommit(false)
   S -> PD : registrarDevolucion(con, prestamo.id, hoy)
-  S -> ED : actualizarEstado(con, ejemplar.id,\nDISPONIBLE o DANADO)
+  PD -> DB : UPDATE prestamo SET fecha_devolucion = ?
+  S -> ED : actualizarEstado(con, ejemplar.id,\nPRESTADO, DISPONIBLE o DANADO)
   S -> MD : insertar(con, movimiento DEVOLUCION)
   opt el ejemplar volvió dañado
     S -> MD : insertar(con, movimiento CAMBIO_ESTADO\ncon el motivo)
   end
-  S -> S : commit (si algo falla: rollback)
+  S -> S : con.commit()\n(si algo falla: con.rollback())
   S --> C : prestamo (con días de atraso)
   deactivate S
   C --> N : confirmación; si hubo atraso, lo informa\n(queda en el historial del socio, RN-11)
@@ -657,9 +775,9 @@ node "Otra PC de la biblioteca\n(opcional)" as PC2 {
 
 storage "Pendrive o disco externo" as USB
 
-NAV1 --> TC : HTTP\nlocalhost:8080
-NAV2 --> TC : HTTP por la red local\n(192.168.x.x:8080)
-WAR --> DB : JDBC
-WAR --> RES : respaldo diario\n(mysqldump)
-RES ..> USB : copia semanal\n(manual)
+NAV1 --> TC : HTTP sobre TCP/IP\nlocalhost:8080
+NAV2 --> TC : HTTP sobre TCP/IP\npor la red local (192.168.x.x:8080)
+WAR --> DB : JDBC (protocolo MySQL)\nsobre TCP, localhost:3306
+WAR --> RES : respaldo diario\n(mysqldump, archivo .sql)
+RES ..> USB : copia semanal\n(manual, por USB)
 @enduml
