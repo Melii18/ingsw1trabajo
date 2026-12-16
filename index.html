@@ -157,13 +157,21 @@
 </footer>
 
 <script>
-  document.querySelector(".theme-toggle").addEventListener("click", function () {
-    var raiz = document.documentElement;
-    var actual = raiz.getAttribute("data-theme") ||
-      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    var nuevo = actual === "dark" ? "light" : "dark";
+  const boton = document.querySelector(".theme-toggle");
+  const raiz = document.documentElement;
+  boton.addEventListener("click", function () {
+    const actual = raiz.getAttribute("data-theme") ||
+      (window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark" : "light");
+    const nuevo = actual === "dark" ? "light" : "dark";
     raiz.setAttribute("data-theme", nuevo);
-    try { localStorage.setItem("tema", nuevo); } catch (e) {}
+    boton.setAttribute(
+      "aria-label",
+      nuevo === "dark" ? "Activar modo claro" : "Activar modo oscuro"
+    );
+    try {
+      localStorage.setItem("tema", nuevo);
+    } catch (e) {}
   });
 </script>
 
