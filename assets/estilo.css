@@ -118,10 +118,8 @@ main.portada h2, .doc h2 {
 }
 main.portada section.destacada + section::before { margin-top: 0; }
 .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.card {
-  display: flex; flex-direction: column; gap: .5rem;
-  border: 1px solid var(--rule); background: var(--bg); padding: 1.3rem 1.2rem 1.2rem;
-}
+.card { display: flex; flex-direction: column; gap: .5rem; border: 1px solid var(--rule); background: var(--bg); padding: 1.3rem 1.2rem 1.2rem; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.card:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 8px 20px rgba(43, 38, 32, .08); }
 .card .kicker { font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .card h3 { margin: 0; font-family: var(--serif); font-size: 1.55rem; font-weight: 600; line-height: 1.1; }
 .card p { margin: 0; font-size: .92rem; color: var(--muted); flex: 1; }
