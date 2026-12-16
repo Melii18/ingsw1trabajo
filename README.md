@@ -41,8 +41,8 @@ Elegimos esta combinación porque el sistema tiene un alcance acotado, el equipo
 | Entrega | Estado | Enlace |
 |---|---|---|
 | 1. Conceptualización | ✅ Entregado | [Ver documento](docs/conceptualizacion.md) |
-| 2. Análisis | 🔲 Pendiente | [Ver documento](docs/analisis.md) |
-| 3. Diseño | 🟡 En elaboración | [Ver documento](docs/diseno.md) · [Prototipo navegable](https://melii18.github.io/ingsw1trabajo/prototipo/) |
+| 2. Análisis | ✅ Entregado | [Ver documento](docs/analisis.md) |
+| 3. Diseño | ✅ Entregado | [Ver documento](docs/diseno.md) · [Prototipo navegable](https://melii18.github.io/ingsw1trabajo/prototipo/) |
 
 ## Estructura del repositorio
 
