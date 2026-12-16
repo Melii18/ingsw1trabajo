@@ -1,6 +1,5 @@
 # Respuestas — Ejercitario Unidad 04
 
-> Completen cada pregunta debajo de su enunciado. Pueden borrar este bloque de instrucciones una vez que empiecen.
 
 ---
 
