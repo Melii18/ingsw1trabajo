@@ -1,7 +1,5 @@
 # Respuestas — Ejercitario Unidad 02
 
-> Completen cada pregunta debajo de su enunciado. Pueden borrar este bloque de instrucciones una vez que empiecen.
-
 ---
 
 ## Tema 1 · Propiedades de los sistemas
